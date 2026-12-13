@@ -256,13 +256,120 @@ async function normalizeVisits(date, oldKeysById) {
   return list;
 }
 
-// Seed a few visits for today the first time the app runs (stage 1 testing).
-async function seedVisitsIfEmpty() {
-  const all = await dbGetAll('visits');
-  if (all.length) return false;
-  const date = dateKey();
-  const seed = [[480, 20], [500, 40], [570, 20], [570, 20], [600, 30], [630, 20]];
-  for (const [time, duration] of seed) await dbPut('visits', { date, time, suffix: '', duration });
-  await normalizeVisits(date);
-  return true;
+// Replace a day's visit list (Send to Tracking). rows: [{ time, duration }].
+// Log entries are left alone; entries whose visit is not in the new list stay in the database.
+async function replaceVisits(date, rows) {
+  const db = await openDB();
+  const tx = db.transaction('visits', 'readwrite');
+  const store = tx.objectStore('visits');
+  const old = await _req(store.index('date').getAll(date));
+  old.forEach(v => store.delete(v.id));
+  const sorted = rows.slice().sort((a, b) => a.time - b.time);
+  sorted.forEach((r, i) => {
+    const same = sorted.filter(x => x.time === r.time);
+    const suffix = same.length > 1 ? String.fromCharCode(65 + same.indexOf(r)) : '';
+    store.put({ date, time: r.time, suffix, duration: r.duration });
+  });
+  await _done(tx);
+  return visitsForDate(date);
+}
+
+// ----- Templates -----
+async function templatesAll() {
+  const list = await dbGetAll('templates');
+  return list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+
+// ---------- Shared page helpers ----------
+
+const SAVE_PAUSE_MS = 2000;   // a pause this long after typing saves a box
+
+// The date the Tracking screen is working on. A date picked today is kept;
+// a new day starts on today's date.
+function trackingDate() {
+  const today = dateKey();
+  try {
+    const saved = JSON.parse(localStorage.getItem('trackingDate') || 'null');
+    if (saved && saved.date && saved.setOn === today) return saved.date;
+  } catch (e) { /* ignore */ }
+  return today;
+}
+
+function setTrackingDate(date) {
+  localStorage.setItem('trackingDate', JSON.stringify({ date, setOn: dateKey() }));
+}
+
+let toastTimer = null;
+function toast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.append(t); }
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Textbox behaviour: tapping selects all the text; a change is saved when the
+// box loses focus or after a pause in typing (which also closes the keyboard).
+// opts.onEmptyTap(): value to put in an empty box when tapped (or null to leave it empty)
+// opts.onSave(text): called when the text changed and the box is saved
+function wireBox(input, opts) {
+  let timer = null;
+  let selectOnMouseUp = false;
+
+  input.addEventListener('focus', () => {
+    if (opts.onFocus) opts.onFocus();
+    if (!input.value && opts.onEmptyTap) {
+      const v = opts.onEmptyTap();
+      if (v != null) input.value = v;
+    }
+    input.dataset.orig = input.value;
+    selectOnMouseUp = true;
+    input.select();
+    const v0 = input.value;
+    setTimeout(() => { if (input.value === v0) input.setSelectionRange(0, input.value.length); }, 0);
+  });
+  // Stop the click that focused the box from collapsing the selection.
+  input.addEventListener('mouseup', e => { if (selectOnMouseUp) { e.preventDefault(); selectOnMouseUp = false; } });
+  input.addEventListener('input', () => {
+    selectOnMouseUp = false;
+    input.classList.remove('bad');
+    clearTimeout(timer);
+    timer = setTimeout(() => input.blur(), SAVE_PAUSE_MS);
+  });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); });
+  input.addEventListener('blur', () => {
+    clearTimeout(timer);
+    if (input.value !== input.dataset.orig) {
+      const text = input.value;
+      input.dataset.orig = text;
+      opts.onSave(text);
+    }
+  });
+}
+
+// A yes/no question in a bar at the bottom of the screen (instead of a browser dialog).
+// Resolves to true if the user taps the OK button.
+function confirmBar(message, okLabel) {
+  return new Promise(resolve => {
+    const bar = document.createElement('div');
+    bar.className = 'confirm-bar';
+    const msg = document.createElement('div');
+    msg.textContent = message;
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'primary';
+    ok.textContent = okLabel || 'OK';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = 'Cancel';
+    const done = v => { bar.remove(); resolve(v); };
+    ok.addEventListener('click', () => done(true));
+    cancel.addEventListener('click', () => done(false));
+    const btns = document.createElement('div');
+    btns.className = 'confirm-btns';
+    btns.append(cancel, ok);
+    bar.append(msg, btns);
+    document.body.append(bar);
+  });
 }

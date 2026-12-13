@@ -1,6 +1,5 @@
 // tracking.js — the Tracking screen.
 
-const SAVE_PAUSE_MS = 2000;   // a pause this long after typing saves the box
 const FEED_ROWS = 10;         // rows shown in the log feed
 
 const S = {
@@ -22,29 +21,8 @@ function enqueue(fn) {
   return S.queue;
 }
 
-let toastTimer = null;
-function toast(msg) {
-  const t = $('toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
-}
-
 // ---------- Date ----------
-function initialDate() {
-  const today = dateKey();
-  try {
-    const saved = JSON.parse(localStorage.getItem('trackingDate') || 'null');
-    // Keep a date the user picked today; a new day starts on today's date.
-    if (saved && saved.date && saved.setOn === today) return saved.date;
-  } catch (e) { /* ignore */ }
-  return today;
-}
-
-function saveDate() {
-  localStorage.setItem('trackingDate', JSON.stringify({ date: S.date, setOn: dateKey() }));
-}
+function saveDate() { setTrackingDate(S.date); }
 
 // ---------- Active visit ----------
 function activeVisit() { return S.visits.find(v => v.id === S.activeId) || null; }
@@ -260,44 +238,6 @@ async function renameCustom(label) {
     }
   }
   renderActions();
-}
-
-// ---------- Textbox behaviour ----------
-// opts.onEmptyTap(): value to put in an empty box when tapped (or null to leave it empty)
-// opts.onSave(text): called when the text changed and the box is saved
-function wireBox(input, opts) {
-  let timer = null;
-  let selectOnMouseUp = false;
-
-  input.addEventListener('focus', () => {
-    if (opts.onFocus) opts.onFocus();
-    if (!input.value && opts.onEmptyTap) {
-      const v = opts.onEmptyTap();
-      if (v != null) input.value = v;
-    }
-    input.dataset.orig = input.value;
-    selectOnMouseUp = true;
-    input.select();
-    const v0 = input.value;
-    setTimeout(() => { if (input.value === v0) input.setSelectionRange(0, input.value.length); }, 0);
-  });
-  // Stop the click that focused the box from collapsing the selection.
-  input.addEventListener('mouseup', e => { if (selectOnMouseUp) { e.preventDefault(); selectOnMouseUp = false; } });
-  input.addEventListener('input', () => {
-    selectOnMouseUp = false;
-    input.classList.remove('bad');
-    clearTimeout(timer);
-    timer = setTimeout(() => input.blur(), SAVE_PAUSE_MS);
-  });
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); });
-  input.addEventListener('blur', () => {
-    clearTimeout(timer);
-    if (input.value !== input.dataset.orig) {
-      const text = input.value;
-      input.dataset.orig = text;
-      opts.onSave(text);
-    }
-  });
 }
 
 // A time box: empty tap logs now; typed text is parsed; clearing deletes.
@@ -608,8 +548,7 @@ async function loadDate() {
 
 async function init() {
   await openDB();
-  await seedVisitsIfEmpty();
-  S.date = initialDate();
+  S.date = trackingDate();
   const dateBox = $('date');
   dateBox.value = S.date;
   dateBox.addEventListener('change', () => {

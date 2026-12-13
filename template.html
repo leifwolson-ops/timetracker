@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Template</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav">
+    <span>Template</span>
+    <a href="tracking.html">Tracking</a>
+    <a href="chart.html">Chart</a>
+    <a href="export.html">Export</a>
+  </nav>
+
+  <main class="template">
+    <section class="saved">
+      <div class="saved-head">Saved templates</div>
+      <div id="savedList" class="saved-list"></div>
+    </section>
+
+    <section class="name-row">
+      <input id="tplName" placeholder="Template name" aria-label="Template name" autocomplete="off">
+      <button id="saveBtn" type="button">Save</button>
+      <button id="saveNewBtn" type="button">Save new</button>
+      <button id="deleteBtn" type="button" title="Delete this saved template">Delete</button>
+    </section>
+    <div id="status" class="status"></div>
+
+    <section class="tpl-scroll">
+      <table class="tpl">
+        <thead><tr><th>Time</th><th></th><th>Min</th><th>Length</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+
+    <button id="sendBtn" type="button" class="primary send">Send to Tracking</button>
+  </main>
+
+  <div id="toast"></div>
+
+  <script src="db.js"></script>
+  <script src="template.js"></script>
+</body>
+</html>
