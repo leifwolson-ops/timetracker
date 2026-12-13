@@ -173,6 +173,10 @@ async function draw() {
     const entries = log.filter(e => e.visit === r.key);
     episodesOf(entries).forEach(e => drawEpisode(e, y, slotEnd));
     line(r.time, y, COLOR.greyLine);   // scheduled start
+    // Scheduled end (time + duration): a thin grey line, so it can't be mistaken for an event.
+    if (slotEnd != null) {
+      lineLayer.append(el('rect', { x: x(slotEnd) - 0.75, y: y - LINE_H / 2, width: 1.5, height: LINE_H, fill: COLOR.greyLine }));
+    }
     entries.filter(e => e.act === 'arrived').forEach(e => {
       const m = minutesOf(e.ts);
       line(m, y, m > r.time ? COLOR.redLine : COLOR.greyLine);
