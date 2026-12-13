@@ -106,8 +106,8 @@ const ACTIONS = [
   { key: 'arrived', label: 'Arrived', kind: 'single' },
   { key: 'rooming', label: 'Rooming', kind: 'segment' },
   { key: 'precharting', label: 'Pre-charting', kind: 'segment' },
-  { key: 'charting', label: 'Charting', kind: 'segment' },
   { key: 'inroom', label: 'In room', kind: 'segment' },
+  { key: 'charting', label: 'Charting', kind: 'segment' },
   { key: 'custom', label: 'Custom', kind: 'segment' },
   { key: 'comment', label: 'Comment', kind: 'single' },
 ];
