@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tracking</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav">
+    <a href="template.html">Template</a>
+    <span>Tracking</span>
+    <a href="chart.html">Chart</a>
+    <a href="export.html">Export</a>
+  </nav>
+
+  <main class="tracking">
+    <aside class="visits">
+      <input type="date" id="date" aria-label="Date">
+      <div class="visit other" id="otherRow">Other</div>
+      <div class="visit-scroll">
+        <div id="visitList"></div>
+        <button id="addVisit" type="button">+ Visit</button>
+      </div>
+    </aside>
+    <section class="actions" id="actions"></section>
+  </main>
+
+  <section class="feed">
+    <table>
+      <thead><tr><th>Visit</th><th>Action</th><th>Type</th><th>Time</th><th>Comment</th></tr></thead>
+      <tbody id="feed"></tbody>
+    </table>
+  </section>
+
+  <div id="toast"></div>
+
+  <script src="db.js"></script>
+  <script src="tracking.js"></script>
+</body>
+</html>
