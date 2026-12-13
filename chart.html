@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Chart</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav">
+    <a href="template.html">Template</a>
+    <a href="tracking.html">Tracking</a>
+    <span>Chart</span>
+    <a href="export.html">Export</a>
+  </nav>
+
+  <main class="chart">
+    <div class="day-nav">
+      <button id="prevDay" type="button" aria-label="Previous day">‹</button>
+      <span id="dayLabel"></span>
+      <button id="nextDay" type="button" aria-label="Next day">›</button>
+    </div>
+    <div class="chart-scroll" id="chartScroll">
+      <svg id="hourHeader" class="hour-header"></svg>
+      <svg id="chartBody" class="chart-body"></svg>
+      <div id="emptyNote" class="empty" hidden>Nothing logged for this day yet.</div>
+      <table class="comments" id="commentsTable" hidden>
+        <thead><tr><th>#</th><th>Visit</th><th>Comment</th></tr></thead>
+        <tbody id="commentRows"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <div id="toast"></div>
+
+  <script src="db.js"></script>
+  <script src="chart.js"></script>
+</body>
+</html>

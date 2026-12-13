@@ -39,7 +39,7 @@ input.bad { border-color: #c33; background: #fee; }
    accent colour (which can be red, and red should only mean a problem). */
 ::selection { background: #b9d6ff; color: #111; }
 input::selection { background: #b9d6ff; color: #111; }
-:root { accent-color: #1a5fb4; caret-color: #1a5fb4; }
+:root { accent-color: #1a5fb4; caret-color: #1a5fb4; -webkit-tap-highlight-color: transparent; }
 input:focus, button:focus-visible { outline: 2px solid #5b9be6; outline-offset: 0; }
 
 button {
@@ -214,7 +214,8 @@ button:disabled { opacity: 0.45; cursor: default; }
   background: #fff;
   padding: 7px 8px;
 }
-.saved-item.active { background: #dcebff; font-weight: 600; }
+.saved-item.active { background: #dcebff; color: #111; font-weight: 600; }
+.saved-item:focus { outline: none; }
 .saved-empty { padding: 7px 8px; color: #888; font-size: 14px; }
 
 .name-row { display: flex; gap: 4px; flex: 0 0 auto; }
@@ -264,3 +265,23 @@ button:disabled { opacity: 0.45; cursor: default; }
 .export th, .export td { text-align: left; padding: 2px 8px; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }
 .export th { position: sticky; top: 0; background: #fafafa; font-weight: 600; }
 .export .empty { padding: 10px; color: #888; font-size: 14px; }
+
+/* ---------- Chart screen ---------- */
+.chart {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px;
+}
+.day-nav { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 2px 0 6px; flex: 0 0 auto; }
+.day-nav button { width: 36px; font-size: 18px; padding: 2px 0; }
+.day-nav span { min-width: 12em; text-align: center; font-weight: 600; font-size: 15px; }
+.chart-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.hour-header { position: sticky; top: 0; background: #fff; display: block; z-index: 1; }
+.chart-body { display: block; }
+.chart .empty { padding: 12px; color: #888; font-size: 14px; }
+.comments { border-collapse: collapse; font-size: 13px; margin: 10px 0 16px 8px; }
+.comments th, .comments td { text-align: left; padding: 3px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+.comments th { font-weight: 600; color: #555; }
+.comments td:first-child { color: #1a5fb4; font-weight: 700; }
