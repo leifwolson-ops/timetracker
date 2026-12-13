@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Export</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav">
+    <a href="template.html">Template</a>
+    <a href="tracking.html">Tracking</a>
+    <a href="chart.html">Chart</a>
+    <span>Export</span>
+  </nav>
+
+  <main class="export">
+    <div class="export-head">
+      <button id="copyBtn" type="button" class="primary">Copy All</button>
+      <span id="count" class="count"></span>
+    </div>
+    <div class="export-scroll" id="tableBox"></div>
+  </main>
+
+  <div id="toast"></div>
+
+  <script src="db.js"></script>
+  <script src="export.js"></script>
+</body>
+</html>

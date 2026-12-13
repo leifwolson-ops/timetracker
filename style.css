@@ -35,6 +35,13 @@ input[type="text"], input[type="date"], input:not([type]) {
 
 input.bad { border-color: #c33; background: #fee; }
 
+/* Selection and focus colours set explicitly, so they don't follow the system
+   accent colour (which can be red, and red should only mean a problem). */
+::selection { background: #b9d6ff; color: #111; }
+input::selection { background: #b9d6ff; color: #111; }
+:root { accent-color: #1a5fb4; caret-color: #1a5fb4; }
+input:focus, button:focus-visible { outline: 2px solid #5b9be6; outline-offset: 0; }
+
 button {
   border: 1px solid #aaa;
   border-radius: 5px;
@@ -240,3 +247,20 @@ button:disabled { opacity: 0.45; cursor: default; }
   border: 1px solid #ddd;
 }
 .send { flex: 0 0 auto; padding: 10px; margin-bottom: 4px; }
+
+/* ---------- Export screen ---------- */
+.export {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  gap: 6px;
+}
+.export-head { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.export-head .count { font-size: 13px; color: #666; }
+.export-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid #ddd; border-radius: 5px; }
+.export table { border-collapse: collapse; font-size: 13px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.export th, .export td { text-align: left; padding: 2px 8px; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }
+.export th { position: sticky; top: 0; background: #fafafa; font-weight: 600; }
+.export .empty { padding: 10px; color: #888; font-size: 14px; }
