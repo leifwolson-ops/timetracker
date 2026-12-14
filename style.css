@@ -227,9 +227,10 @@ button:disabled { opacity: 0.45; cursor: default; }
 .status { font-size: 12px; color: #666; min-height: 1em; }
 
 .tpl-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.tpl { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.tpl { border-collapse: collapse; width: auto; table-layout: fixed; }
 .tpl th:nth-child(1) { width: 54px; }
 .tpl th:nth-child(2) { width: 68px; }
+.tpl th:nth-child(3) { width: 90px; }   /* the bar is full width at 60 minutes */
 .tpl th:nth-child(4) { width: 68px; }
 .tpl th:nth-child(5) { width: 70px; }
 .tpl th { font-size: 12px; color: #666; font-weight: 500; text-align: left; padding: 0 3px 3px; }

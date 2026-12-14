@@ -489,7 +489,7 @@ async function changeVisitDuration(id, text) {
   const v = S.visits.find(x => x.id === id);
   if (!v) return;
   const n = parseInt(text, 10);
-  if (!(n > 0 && n <= 600)) { toast('Duration must be 1–600 minutes'); renderVisits(); return; }
+  if (!(n > 0 && n <= 120)) { toast('Duration must be 1–120 minutes'); renderVisits(); return; }
   v.duration = n;
   await dbPut('visits', v);
   renderVisits();

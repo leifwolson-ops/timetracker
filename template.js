@@ -1,7 +1,8 @@
 // template.js — the Template screen.
 
 const DEFAULT_DURATION = 20;
-const BAR_FULL_MIN = 120;     // length bar fills its cell at 2 hours; shorter bars are proportional
+const BAR_FULL_MIN = 60;      // length bar fills its cell at 1 hour; shorter bars are proportional
+const MAX_DURATION = 120;
 
 const T = {
   templates: [],     // saved templates
@@ -266,7 +267,7 @@ function setTime(r, text, input) {
 
 function setDuration(r, text, input) {
   const n = parseInt(text, 10);
-  if (!(n > 0 && n <= 600)) { toast('Duration must be 1–600 minutes'); input.value = String(r.duration); return; }
+  if (!(n > 0 && n <= MAX_DURATION)) { toast('Duration must be 1–' + MAX_DURATION + ' minutes'); input.value = String(r.duration); return; }
   r.duration = n;
   changed();
   renderLater();
@@ -281,7 +282,7 @@ function shift(r, delta) {
 }
 
 function stretch(r, delta) {
-  r.duration = Math.min(600, Math.max(5, r.duration + delta));
+  r.duration = Math.min(MAX_DURATION, Math.max(5, r.duration + delta));
   changed();
   renderRows();
 }
