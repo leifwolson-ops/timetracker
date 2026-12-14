@@ -20,9 +20,20 @@
       <span id="dayLabel"></span>
       <button id="nextDay" type="button" aria-label="Next day">›</button>
     </div>
+    <div class="zoom-row">
+      <button id="zoomOut" type="button" aria-label="Zoom out">−</button>
+      <input id="zoom" type="range" step="0.1" aria-label="Zoom">
+      <button id="zoomIn" type="button" aria-label="Zoom in">+</button>
+    </div>
     <div class="chart-scroll" id="chartScroll">
-      <svg id="hourHeader" class="hour-header"></svg>
-      <svg id="chartBody" class="chart-body"></svg>
+      <div class="chart-grid" id="chartGrid">
+        <div class="corner"></div>
+        <svg id="hourHeader" class="hour-header"></svg>
+        <svg id="labels" class="row-labels"></svg>
+        <svg id="chartBody" class="chart-body"></svg>
+      </div>
+    </div>
+    <div class="comments-box">
       <div id="emptyNote" class="empty" hidden>Nothing logged for this day yet.</div>
       <table class="comments" id="commentsTable" hidden>
         <thead><tr><th>#</th><th>Visit</th><th>Comment</th></tr></thead>

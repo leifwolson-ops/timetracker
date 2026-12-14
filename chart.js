@@ -1,7 +1,9 @@
 // chart.js — the Chart screen: one day as a Gantt-style chart drawn with SVG.
 
 const LABEL_W = 58;     // visit time labels, left of the chart area
+const LEFT_PAD = 8;     // room left of the first hour line, inside the chart area
 const RIGHT_PAD = 10;
+const MIN_ZOOM = 1, MAX_ZOOM = 12;
 const HEADER_H = 22;    // hour labels
 const TOP_PAD = 14;     // room above the first row (for Other work before the first visit)
 const ROW = 22;         // distance between row centres
@@ -11,12 +13,13 @@ const LINE_W = 3;       // about as wide as a bold lowercase "i"
 
 const COLOR = {
   greyBar: '#d9d9d9', greyLine: '#6f6f6f',
+  blueBar: '#c4dcf4', blueLine: '#4a8fd6',     // Rooming
   greenBar: '#bfe5c0', greenLine: '#3c9a45',
   redBar: '#f4c4c4', redLine: '#d04848',
   grid: '#eeeeee', label: '#444', number: '#1a5fb4',
 };
 
-const C = { days: [], index: -1 };
+const C = { days: [], index: -1, visits: [], log: [], zoom: 1, geom: null };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function el(name, attrs, text) {
@@ -73,12 +76,21 @@ async function draw() {
   document.getElementById('prevDay').disabled = C.index <= 0;
   document.getElementById('nextDay').disabled = C.index < 0 || C.index >= C.days.length - 1;
 
+  C.visits = date ? await visitsForDate(date) : [];
+  C.log = date ? await logForDate(date) : [];
+  render();
+}
+
+// Draw the loaded day at the current zoom.
+function render() {
   const header = document.getElementById('hourHeader');
+  const labels = document.getElementById('labels');
   const body = document.getElementById('chartBody');
   header.innerHTML = '';
+  labels.innerHTML = '';
   body.innerHTML = '';
-  const visits = date ? await visitsForDate(date) : [];
-  const log = date ? await logForDate(date) : [];
+  const visits = C.visits;
+  const log = C.log;
 
   // Rows: the day's visits, plus any visit times that have entries but are no
   // longer in the visit list (so nothing logged is hidden).
@@ -91,7 +103,8 @@ async function draw() {
 
   const hasData = rows.length || log.length;
   document.getElementById('emptyNote').hidden = !!hasData;
-  if (!hasData) { document.getElementById('commentsTable').hidden = true; return; }
+  document.getElementById('chartGrid').hidden = !hasData;
+  if (!hasData) { document.getElementById('commentsTable').hidden = true; C.geom = null; return; }
 
   // Time span: from the day's earliest event to its latest.
   const times = [];
@@ -101,9 +114,12 @@ async function draw() {
   let t1 = Math.ceil(Math.max(...times) / 10) * 10;
   if (t1 - t0 < 60) t1 = t0 + 60;
 
-  const width = Math.max(260, document.getElementById('chartScroll').clientWidth);
-  const plotW = width - LABEL_W - RIGHT_PAD;
-  const x = m => LABEL_W + (m - t0) * plotW / (t1 - t0);
+  // At zoom 1 the whole day fits the screen; zooming in widens it and it scrolls sideways.
+  const viewW = Math.max(260, document.getElementById('chartScroll').clientWidth);
+  const plotW = (viewW - LABEL_W - LEFT_PAD - RIGHT_PAD) * C.zoom;
+  const width = LEFT_PAD + plotW + RIGHT_PAD;
+  const x = m => LEFT_PAD + (m - t0) * plotW / (t1 - t0);
+  C.geom = { t0, t1, plotW };
   const rowY = i => TOP_PAD + ROW / 2 + i * ROW;
   const height = TOP_PAD + rows.length * ROW + TOP_PAD;
 
@@ -112,22 +128,29 @@ async function draw() {
   header.setAttribute('height', HEADER_H);
   body.setAttribute('width', width);
   body.setAttribute('height', height);
+  labels.setAttribute('width', LABEL_W);
+  labels.setAttribute('height', height);
   const gridLayer = el('g');
   const barLayer = el('g');
   const lineLayer = el('g');
   const numberLayer = el('g');
   body.append(gridLayer, barLayer, lineLayer, numberLayer);
 
-  for (let h = Math.ceil(t0 / 60) * 60; h <= t1; h += 60) {
-    const hx = x(h);
-    const label = String(Math.floor(h / 60) % 12 || 12);
-    header.append(el('text', { x: hx, y: HEADER_H - 6, 'text-anchor': 'middle', 'font-size': 12, fill: COLOR.label }, label));
-    gridLayer.append(el('line', { x1: hx, x2: hx, y1: 0, y2: height, stroke: COLOR.grid, 'stroke-width': 1 }));
+  // Hour lines; when zoomed in far enough, faint quarter-hour lines and labels too.
+  const pxPerHour = plotW / (t1 - t0) * 60;
+  const step = pxPerHour >= 240 ? 15 : pxPerHour >= 120 ? 30 : 60;
+  for (let m = Math.ceil(t0 / step) * step; m <= t1; m += step) {
+    const hx = x(m);
+    const onHour = m % 60 === 0;
+    const label = (Math.floor(m / 60) % 12 || 12) + (onHour ? '' : ':' + String(m % 60).padStart(2, '0'));
+    header.append(el('text', { x: hx, y: HEADER_H - 6, 'text-anchor': 'middle', 'font-size': onHour ? 12 : 10,
+      fill: onHour ? COLOR.label : '#999' }, label));
+    gridLayer.append(el('line', { x1: hx, x2: hx, y1: 0, y2: height, stroke: onHour ? COLOR.grid : '#f6f6f6', 'stroke-width': 1 }));
   }
 
   // ----- Visit labels -----
   rows.forEach((r, i) => {
-    body.append(el('text', { x: LABEL_W - 8, y: rowY(i) + 4, 'text-anchor': 'end', 'font-size': 12, fill: COLOR.label },
+    labels.append(el('text', { x: LABEL_W - 8, y: rowY(i) + 4, 'text-anchor': 'end', 'font-size': 12, fill: COLOR.label },
       shortVisit(r.time, r.suffix)));
   });
 
@@ -142,17 +165,19 @@ async function draw() {
   // Draw one episode. slotEnd is when the visit's slot ends (null for Other work).
   function drawEpisode(e, y, slotEnd) {
     const isInRoom = e.act === 'inroom';
+    const isRooming = e.act === 'rooming';
     const late = m => isInRoom && slotEnd != null && m > slotEnd;
     if (e.start != null && e.stop != null) {
       const a = Math.min(e.start, e.stop), b = Math.max(e.start, e.stop);
-      if (!isInRoom) bar(a, b, y, COLOR.greyBar);
+      if (isRooming) bar(a, b, y, COLOR.blueBar);
+      else if (!isInRoom) bar(a, b, y, COLOR.greyBar);
       else if (slotEnd == null || b <= slotEnd) bar(a, b, y, COLOR.greenBar);
       else if (a >= slotEnd) bar(a, b, y, COLOR.redBar);
       else { bar(a, slotEnd, y, COLOR.greenBar); bar(slotEnd, b, y, COLOR.redBar); }
     } else {
       // Only a start or only a stop: a line in the colour its bar would have been.
       const m = e.start != null ? e.start : e.stop;
-      line(m, y, !isInRoom ? COLOR.greyLine : late(m) ? COLOR.redLine : COLOR.greenLine);
+      line(m, y, isRooming ? COLOR.blueLine : !isInRoom ? COLOR.greyLine : late(m) ? COLOR.redLine : COLOR.greenLine);
     }
   }
 
@@ -217,6 +242,64 @@ async function draw() {
   document.getElementById('commentsTable').hidden = !comments.length;
 }
 
+// ---------- Zoom ----------
+// Change the zoom, keeping the time under anchorX (px from the scroller's left edge) in place.
+function setZoom(z, anchorX) {
+  z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+  const scroller = document.getElementById('chartScroll');
+  const g = C.geom;
+  if (anchorX == null) anchorX = LABEL_W + (scroller.clientWidth - LABEL_W) / 2;
+  let tAnchor = null;
+  if (g) tAnchor = g.t0 + (scroller.scrollLeft + anchorX - LABEL_W - LEFT_PAD) / g.plotW * (g.t1 - g.t0);
+  C.zoom = z;
+  localStorage.setItem('chartZoom', String(z));
+  document.getElementById('zoom').value = String(z);
+  render();
+  if (tAnchor != null && C.geom) {
+    const ng = C.geom;
+    scroller.scrollLeft = (tAnchor - ng.t0) / (ng.t1 - ng.t0) * ng.plotW + LEFT_PAD + LABEL_W - anchorX;
+  }
+}
+
+function wireZoom() {
+  const scroller = document.getElementById('chartScroll');
+  const slider = document.getElementById('zoom');
+  slider.min = MIN_ZOOM;
+  slider.max = MAX_ZOOM;
+  slider.value = String(C.zoom);
+  slider.addEventListener('input', () => setZoom(parseFloat(slider.value)));
+  document.getElementById('zoomOut').addEventListener('click', () => setZoom(C.zoom / 1.5));
+  document.getElementById('zoomIn').addEventListener('click', () => setZoom(C.zoom * 1.5));
+
+  // Pinch with two fingers on a touchscreen.
+  let pinch = null, frame = 0;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  scroller.addEventListener('touchstart', e => {
+    if (e.touches.length === 2) {
+      const left = scroller.getBoundingClientRect().left;
+      pinch = { d0: dist(e.touches), z0: C.zoom, ax: (e.touches[0].clientX + e.touches[1].clientX) / 2 - left };
+    }
+  }, { passive: true });
+  scroller.addEventListener('touchmove', e => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const z = pinch.z0 * dist(e.touches) / pinch.d0;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => setZoom(z, pinch && pinch.ax));
+  }, { passive: false });
+  scroller.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; });
+  // Safari's own page-zoom gesture would fight the chart's.
+  scroller.addEventListener('gesturestart', e => e.preventDefault());
+
+  // Trackpad pinch or Ctrl + mouse wheel on a computer.
+  scroller.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    const left = scroller.getBoundingClientRect().left;
+    setZoom(C.zoom * Math.exp(-e.deltaY * 0.01), e.clientX - left);
+  }, { passive: false });
+}
+
 function go(delta) {
   const i = C.index + delta;
   if (i < 0 || i >= C.days.length) return;
@@ -232,8 +315,10 @@ async function init() {
   if (C.index < 0) C.index = C.days.length - 1;
   document.getElementById('prevDay').addEventListener('click', () => go(-1));
   document.getElementById('nextDay').addEventListener('click', () => go(1));
+  C.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, parseFloat(localStorage.getItem('chartZoom')) || 1));
+  wireZoom();
   let t = null;
-  window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 150); });
+  window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(render, 150); });
   await draw();
 }
 

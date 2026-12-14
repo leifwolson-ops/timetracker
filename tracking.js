@@ -95,10 +95,13 @@ function runningEpisode(eps) {
 
 function shownIndex(act, count) {
   const i = S.shown[act];
-  return i == null || i >= count ? count - 1 : Math.max(0, i);
+  return i == null || i === 'new' || i >= count ? count - 1 : Math.max(0, i);
 }
 
+// Custom has no button, so its ‹ › arrows step one past the last episode to an
+// empty "new" slot, where tapping the Start box begins another episode.
 function shownEpisode(act) {
+  if (S.shown[act] === 'new') return null;
   const eps = episodes(act);
   return eps.length ? eps[shownIndex(act, eps.length)] : null;
 }
@@ -281,17 +284,7 @@ function buildActions() {
       lab.value = 'Custom';
       lab.setAttribute('aria-label', 'Custom label');
       wireBox(lab, { onSave: text => enqueue(() => renameCustom(text)) });
-      const btn = document.createElement('button');
-      btn.className = 'abtn';
-      btn.type = 'button';
-      btn.textContent = '▶';
-      btn.title = 'Start or stop the custom segment';
-      btn.addEventListener('click', () => {
-        S.customLabel = lab.value.trim() || 'Custom';
-        rememberCustomLabel(S.customLabel);
-        enqueue(() => segmentButton('custom'));
-      });
-      cell.append(lab, btn);
+      cell.append(lab);
       row.append(cell);
     } else {
       const btn = document.createElement('button');
@@ -341,24 +334,24 @@ function setBox(input, value, force) {
   input.classList.remove('bad');
 }
 
-function renderArrows(row, act, count) {
+// count = positions to step through; idx = the one shown; go(i) shows position i.
+function renderArrows(row, count, idx, go, lastLabel) {
   const arrows = row.querySelector('.arrows');
   arrows.innerHTML = '';
   if (count < 2) return;
-  const idx = shownIndex(act, count);
   const prev = document.createElement('button');
   prev.type = 'button';
   prev.textContent = '‹';
   prev.disabled = idx === 0;
-  prev.addEventListener('click', () => { S.shown[act] = idx - 1; renderActions(); });
+  prev.addEventListener('click', () => go(idx - 1));
   const n = document.createElement('span');
   n.className = 'epn';
-  n.textContent = (idx + 1) + '/' + count;
+  n.textContent = lastLabel && idx === count - 1 ? lastLabel : (idx + 1) + '/' + count;
   const next = document.createElement('button');
   next.type = 'button';
   next.textContent = '›';
   next.disabled = idx === count - 1;
-  next.addEventListener('click', () => { S.shown[act] = idx + 1 >= count - 1 ? null : idx + 1; renderActions(); });
+  next.addEventListener('click', () => go(idx + 1));
   arrows.append(prev, n, next);
 }
 
@@ -368,11 +361,25 @@ function renderActions(force) {
     const row = document.querySelector(`.arow[data-act="${a.key}"]`);
     if (a.kind === 'segment') {
       const eps = episodes(a.key);
-      const e = eps.length ? eps[shownIndex(a.key, eps.length)] : null;
+      const e = shownEpisode(a.key);
       setBox(row.querySelector('[data-field="start"]'), fmt(e && e.start), force);
       setBox(row.querySelector('[data-field="stop"]'), fmt(e && e.stop), force);
-      row.querySelector('.abtn').classList.toggle('on', !!runningEpisode(eps));
-      renderArrows(row, a.key, eps.length);
+      const btn = row.querySelector('.abtn');
+      if (btn) btn.classList.toggle('on', !!runningEpisode(eps));
+      const act = a.key;
+      if (act === 'custom') {
+        const n = eps.length;
+        const idx = S.shown.custom === 'new' ? n : shownIndex('custom', n);
+        renderArrows(row, n ? n + 1 : 0, idx, i => {
+          S.shown.custom = i >= n ? 'new' : i === n - 1 ? null : i;
+          renderActions(true);
+        }, 'new');
+      } else {
+        renderArrows(row, eps.length, shownIndex(act, eps.length), i => {
+          S.shown[act] = i >= eps.length - 1 ? null : i;
+          renderActions(true);
+        });
+      }
       if (a.key === 'custom') {
         const label = e ? (e.start || e.stop).action : S.customLabel;
         setBox(row.querySelector('.clabel'), label, force);
@@ -385,7 +392,10 @@ function renderActions(force) {
       const c = list.length ? list[shownIndex('comment', list.length)] : null;
       setBox(row.querySelector('.tbox'), c ? formatDigits(tsMinutes(c.ts)) : '', force);
       setBox(row.querySelector('.ctext'), c ? c.comment : '', force);
-      renderArrows(row, 'comment', list.length);
+      renderArrows(row, list.length, shownIndex('comment', list.length), i => {
+        S.shown.comment = i >= list.length - 1 ? null : i;
+        renderActions(true);
+      });
     }
   }
   renderRunningDots();

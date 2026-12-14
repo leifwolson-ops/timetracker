@@ -1,4 +1,4 @@
-// export.js — the Export screen: every logged event as a tab-separated table.
+// export.js — the Export screen: every logged event as CSV (comma-separated values).
 
 const COLUMNS = ['Date', 'Visit', 'Action', 'Type', 'Timestamp', 'Comment'];
 
@@ -7,74 +7,70 @@ function exportVisit(key) {
   return key === OTHER ? OTHER : key.replace(/^0/, '');
 }
 
-// Tabs and line breaks inside a value would break the columns, so they become spaces.
-function clean(v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim(); }
+// CSV quoting: a value with a comma, quote or line break is wrapped in quotes,
+// and quotes inside it are doubled.
+function csvValue(v) {
+  const s = String(v == null ? '' : v);
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
 
 function toRows(log) {
   return log
     .slice()
     .sort((a, b) => a.date.localeCompare(b.date) || a.ts - b.ts || a.id - b.id)
-    .map(r => [r.date, exportVisit(r.visit), r.action, r.type, format24(tsMinutes(r.ts)), r.comment || ''].map(clean));
+    .map(r => [r.date, exportVisit(r.visit), r.action, r.type, format24(tsMinutes(r.ts)), r.comment || '']);
 }
 
-function toText(rows) {
-  return [COLUMNS, ...rows].map(r => r.join('\t')).join('\n');
+function toCSV(rows) {
+  return [COLUMNS, ...rows].map(r => r.map(csvValue).join(',')).join('\r\n') + '\r\n';
 }
 
-let exportText = '';
-
-function render(rows) {
-  const box = document.getElementById('tableBox');
-  box.innerHTML = '';
-  document.getElementById('count').textContent = rows.length + (rows.length === 1 ? ' event' : ' events');
-  if (!rows.length) {
-    const p = document.createElement('div');
-    p.className = 'empty';
-    p.textContent = 'Nothing has been logged yet.';
-    box.append(p);
-    return;
-  }
-  const table = document.createElement('table');
-  const head = document.createElement('tr');
-  COLUMNS.forEach(c => { const th = document.createElement('th'); th.textContent = c; head.append(th); });
-  const thead = document.createElement('thead');
-  thead.append(head);
-  const tbody = document.createElement('tbody');
-  rows.forEach(r => {
-    const tr = document.createElement('tr');
-    r.forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.append(td); });
-    tbody.append(tr);
-  });
-  table.append(thead, tbody);
-  box.append(table);
-}
+let csvText = '';
 
 async function copyAll() {
   try {
-    await navigator.clipboard.writeText(exportText);
+    await navigator.clipboard.writeText(csvText);
   } catch (e) {
     // Older browsers, or pages not served over HTTPS: copy through a hidden text area.
     const ta = document.createElement('textarea');
-    ta.value = exportText;
+    ta.value = csvText;
     ta.setAttribute('readonly', '');
     ta.style.position = 'fixed';
     ta.style.opacity = '0';
     document.body.append(ta);
     ta.select();
-    ta.setSelectionRange(0, exportText.length);
+    ta.setSelectionRange(0, csvText.length);
     const ok = document.execCommand('copy');
     ta.remove();
-    if (!ok) { toast('Could not copy. Select the table and copy it by hand.'); return; }
+    if (!ok) { toast('Could not copy. Select the text and copy it by hand.'); return; }
   }
-  toast('Copied. Paste it into a spreadsheet or anywhere else.');
+  toast('Copied');
+}
+
+// Save as a .csv file, which Excel and Numbers open straight into columns.
+function download() {
+  const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'clinic-tracker-' + dateKey() + '.csv';
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 async function init() {
   await openDB();
   const rows = toRows(await dbGetAll('log'));
-  exportText = toText(rows);
-  render(rows);
+  csvText = toCSV(rows);
+  document.getElementById('count').textContent = rows.length + (rows.length === 1 ? ' event' : ' events');
+  const out = document.getElementById('csv');
+  out.textContent = rows.length ? csvText : 'Nothing has been logged yet.';
+  out.classList.toggle('empty', !rows.length);
   document.getElementById('copyBtn').addEventListener('click', copyAll);
+  document.getElementById('downloadBtn').addEventListener('click', download);
+  document.getElementById('copyBtn').disabled = !rows.length;
+  document.getElementById('downloadBtn').disabled = !rows.length;
 }
 
 init().catch(err => { console.error(err); toast('Could not open the database: ' + err.message); });

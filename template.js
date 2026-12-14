@@ -1,7 +1,7 @@
 // template.js — the Template screen.
 
 const DEFAULT_DURATION = 20;
-const PX_PER_MIN = 1.4;       // length bar scale: an hour is 84px, half an hour 42px
+const BAR_FULL_MIN = 120;     // length bar fills its cell at 2 hours; shorter bars are proportional
 
 const T = {
   templates: [],     // saved templates
@@ -139,13 +139,21 @@ async function refreshTemplates() {
 }
 
 // ---------- Table ----------
-function bar(minutes, gap) {
+// The minutes and the length bar share one cell: the number sits on top of the bar.
+function durCell(minutes, gap, input) {
   const outer = document.createElement('div');
-  outer.className = 'lenbar-wrap';
+  outer.className = 'durcell';
   const b = document.createElement('div');
   b.className = 'lenbar' + (gap ? ' gap' : '');
-  b.style.width = Math.max(2, Math.round(minutes * PX_PER_MIN)) + 'px';
+  b.style.width = Math.min(100, minutes / BAR_FULL_MIN * 100) + '%';
   outer.append(b);
+  if (input) outer.append(input);
+  else {
+    const span = document.createElement('span');
+    span.className = 'durnum';
+    span.textContent = String(minutes);
+    outer.append(span);
+  }
   return outer;
 }
 
@@ -179,8 +187,8 @@ function renderRows(focusIndex) {
       const gm = r.time - prevEnd;
       cell(g, document.createTextNode('gap'), 'gaplabel');
       cell(g, null);
-      cell(g, document.createTextNode(String(gm)), 'num');
-      cell(g, bar(gm, true));
+      cell(g, durCell(gm, true));
+      cell(g, null);
       cell(g, null);
       tb.append(g);
     }
@@ -210,9 +218,13 @@ function renderRows(focusIndex) {
     dur.setAttribute('autocomplete', 'off');
     dur.setAttribute('aria-label', 'Duration in minutes');
     wireBox(dur, { onSave: text => setDuration(r, text, dur) });
-    cell(tr, dur);
+    cell(tr, durCell(r.duration, false, dur));
 
-    cell(tr, bar(r.duration, false));
+    const dnudge = document.createElement('div');
+    dnudge.className = 'nudge';
+    dnudge.append(button('−10', 'Shorter by 10 minutes', () => stretch(r, -10)),
+      button('+10', 'Longer by 10 minutes', () => stretch(r, 10)));
+    cell(tr, dnudge);
 
     const acts = document.createElement('div');
     acts.className = 'rowacts';
@@ -264,6 +276,12 @@ function shift(r, delta) {
   if (r.time == null) return;
   r.time = Math.min(23 * 60 + 59, Math.max(0, r.time + delta));
   sortRows();
+  changed();
+  renderRows();
+}
+
+function stretch(r, delta) {
+  r.duration = Math.min(600, Math.max(5, r.duration + delta));
   changed();
   renderRows();
 }

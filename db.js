@@ -103,9 +103,9 @@ function visitLabel(key) {
 
 // ---------- Actions ----------
 const ACTIONS = [
+  { key: 'precharting', label: 'Pre-charting', kind: 'segment' },
   { key: 'arrived', label: 'Arrived', kind: 'single' },
   { key: 'rooming', label: 'Rooming', kind: 'segment' },
-  { key: 'precharting', label: 'Pre-charting', kind: 'segment' },
   { key: 'inroom', label: 'In room', kind: 'segment' },
   { key: 'charting', label: 'Charting', kind: 'segment' },
   { key: 'custom', label: 'Custom', kind: 'segment' },
@@ -282,7 +282,7 @@ async function templatesAll() {
 
 // ---------- Shared page helpers ----------
 
-const SAVE_PAUSE_MS = 2000;   // a pause this long after typing saves a box
+const SAVE_PAUSE_MS = 5000;   // a pause this long after typing saves a box
 
 // The date the Tracking screen is working on. A date picked today is kept;
 // a new day starts on today's date.
